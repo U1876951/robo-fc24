@@ -84,7 +84,7 @@ def buscar_odds(fixture_id):
     if not resp:
         raise ValueError("A API não tem odds para este jogo.")
 
-    melhor = None
+    opcoes = {}  # nome da casa (minúsculas) -> (odds, nome)
     for casa_ap in resp[0].get("bookmakers", []):
         x12, ou = None, None
         for aposta in casa_ap.get("bets", []):
@@ -97,13 +97,18 @@ def buscar_odds(fixture_id):
                 if "Over 2.5" in v and "Under 2.5" in v:
                     ou = (v["Over 2.5"], v["Under 2.5"])
         if x12 and ou:
-            if casa_ap.get("name", "").lower() == "bet365":
-                return x12 + ou, casa_ap["name"]
-            if melhor is None:
-                melhor = (x12 + ou, casa_ap.get("name", "?"))
-    if melhor:
-        return melhor
-    raise ValueError("Sem odds 1X2 + Over/Under 2.5 para este jogo.")
+            nome = casa_ap.get("name", "?")
+            opcoes[nome.lower()] = (x12 + ou, nome)
+
+    if not opcoes:
+        raise ValueError("Sem odds 1X2 + Over/Under 2.5 para este jogo.")
+
+    # Preferência: 1xBet, depois Bet365, depois a primeira disponível
+    for pref in ("1xbet", "bet365"):
+        for chave, valor in opcoes.items():
+            if pref in chave:
+                return valor
+    return next(iter(opcoes.values()))
 
 
 # ---------- MODELO ----------
